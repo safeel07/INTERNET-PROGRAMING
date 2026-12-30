@@ -1,0 +1,37 @@
+<!DOCTYPE html><html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Hotel Booking</title><style>body{margin:0;font:16px system-ui,sans-serif;background:#f6f7f9;color:#1c2330}header{background:#0f6b6e;color:#fff;padding:16px}h1{margin:0 0 8px;font-size:1.5rem}nav a{display:inline-block;margin:4px 12px 0 0;cursor:pointer}nav .on{border-bottom:3px solid}main{max-width:960px;margin:auto;padding:12px}section{background:#fff;border-top:4px solid #0f6b6e;padding:12px 16px;margin:14px 0}form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}label{display:grid;font-size:.85rem}input,select{padding:7px}button{background:#0f6b6e;color:#fff;border:0;padding:8px 12px;margin:2px;cursor:pointer}button:disabled{background:#aaa}.s{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:7px;text-align:left}.seats button{width:48px}</style></head><body><header><h1>Hotel Booking</h1><nav></nav></header><main></main><script>
+const $=s=>document.querySelector(s),today=()=>new Date().toISOString().slice(0,10),add=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10),days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let DB,me=null,cur='Home',acts=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const uid=()=>Date.now().toString().slice(-6);
+const btn=(t,f)=>`<button onclick="acts[${acts.push(f)-1}]();save();draw()">${t}</button>`;
+const table=(h,r)=>r.length?`<div class=s><table><tr>${h.map(x=>`<th>${x}`).join('')}${r.map(x=>'<tr>'+x.map(c=>'<td>'+c).join('')).join('')}</table></div>`:'<p>Nothing here yet.</p>';
+let forms=[];
+function form(fields,label,cb){const i=forms.push({fields,cb})-1;return `<form onsubmit="send(event,${i})">`+fields.map(([n,l,t='text',v=''])=>`<label>${l}${Array.isArray(t)?`<select name=${n}>${t.map(o=>`<option ${o==v?'selected':''}>${esc(o)}`).join('')}</select>`:`<input name=${n} type=${t} value="${esc(v)}" required>`}</label>`).join('')+`<button>${label}</button></form>`}
+function send(e,i){e.preventDefault();forms[i].cb(Object.fromEntries(new FormData(e.target)));save();draw()}
+const say=m=>setTimeout(()=>alert(m),50);
+const card=(t,b)=>`<section><h2>${t}</h2>${b}</section>`;
+const AUTH={Login:()=>card('Login',form([['u','Username'],['p','Password','password']],'Log in',d=>{me=DB.users.find(x=>x.u==d.u&&x.p==d.p)||null;me?cur='Home':say('Wrong username or password')})+'<p>Demo user: student / user123<br>Demo admin: admin / admin123</p>')+card('Forgot password',form([['u','Username'],['e','Registered email','email'],['p','New password','password']],'Reset password',d=>{const x=DB.users.find(x=>x.u==d.u&&x.e==d.e);if(x)x.p=d.p;say(x?'Password reset':'No matching account')})),
+Register:()=>card('Register',form([['u','Username'],['e','Email','email'],['p','Password','password']],'Create account',d=>{if(DB.users.some(x=>x.u==d.u))return say('Username is taken');DB.users.push({...d,r:'user'});cur='Login';say('Registered. Please log in.')})),
+Profile:()=>card('My profile',form([['e','Email','email',me.e],['p','Password','password',me.p]],'Save profile',d=>{Object.assign(me,d);say('Profile saved')})),
+Users:()=>card('User accounts',table(['Username','Email','Role',''],DB.users.map(x=>[esc(x.u),esc(x.e),x.r,x.r=='admin'?'':btn('Delete',()=>DB.users=DB.users.filter(y=>y!=x))]))),
+Contact:()=>card('Contact us',form([['n','Name'],['m','Message']],'Send message',d=>{DB.msgs.push(d);say('Message sent')})+(me&&me.r=='admin'?table(['From','Message'],DB.msgs.map(m=>[esc(m.n),esc(m.m)])):''))};
+function draw(){acts=[];forms=[];const role=me?me.r:'guest';const V={Home:[['guest','user','admin'],home],...PAGES,Contact:[['guest','user','admin'],AUTH.Contact],Login:[['guest'],AUTH.Login],Register:[['guest'],AUTH.Register],Profile:[['user','admin'],AUTH.Profile],Users:[['admin'],AUTH.Users]};
+if(!V[cur]||!V[cur][0].includes(role))cur='Home';
+$('nav').innerHTML=Object.keys(V).filter(k=>V[k][0].includes(role)).map(k=>`<a class="${k==cur?'on':''}" onclick="cur='${k}';draw()">${k}</a>`).join('')+(me?`<a onclick="me=null;cur='Home';draw()">Logout (${esc(me.u)})</a>`:'');
+$('main').innerHTML=V[cur][1]()}
+function start(){try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}DB=DB||{users:[{u:'admin',p:'admin123',e:'admin@demo.com',r:'admin'},{u:'student',p:'user123',e:'student@demo.com',r:'user'}],msgs:[],...SEED};draw()}
+const A=['admin'],U=['user'],ALL=['guest','user','admin'],mine=l=>l.filter(x=>me.r=='admin'||x.u==me.u);
+
+const KEY='hotel',SEED={rooms:{Single:[10,1500],Double:[8,2500],Deluxe:[5,4000],Suite:[2,7000]},bk:[],rev:[],pages:{'Room types':'Single, Double, Deluxe and Suite rooms with Wi-Fi and AC.','About us':'A demo hotel in Chennai.','Contact info':'Phone 00000 00000, hotel@demo.com','Q&A':'Check-in 12 noon, check-out 11 am.','Travel guide':'Local travel and luggage shipping help at the front desk.','Privacy policy':'Demo data stays in your browser.'}};
+const left=(t,d,skip)=>DB.rooms[t][0]-DB.bk.filter(b=>b.t==t&&b.d==d&&b!=skip).length;
+const home=()=>card('Sea Breeze Hotel, Chennai','<p>Check availability, book a room and manage your stay.</p>')+Object.entries(DB.pages).map(([k,v])=>card(k,'<p>'+esc(v)+'</p>')).join('');
+const types=()=>Object.keys(DB.rooms);
+function change(b){const d=prompt('New arrival date (YYYY-MM-DD)',b.d);if(!d)return;if(isNaN(Date.parse(d))||d<today()||left(b.t,d,b)<1)return say('That date is not available');b.d=d}
+const list=()=>table(['ID','Guest','Room','Arrival','Guests','Amount ₹',''],mine(DB.bk).map(b=>[b.id,esc(b.u),b.t,b.d,b.g,b.amt,me.r=='admin'||days(today(),b.d)>=3?btn('Change date',()=>change(b))+btn('Cancel',()=>DB.bk=DB.bk.filter(x=>x!=b)):'Locked (under 3 days)']));
+const PAGES={
+Book:[['guest','user'],()=>card('Availability and booking',form([['t','Room type',types()],['d','Arrival date','date',add(today(),7)],['g','Guests','number',1],['pay','Payment (demo)',['UPI','Card','Pay at hotel']]],'Check and book',d=>{const n=left(d.t,d.d);if(d.d<today()||n<1)return say('No rooms on that date');if(!me){cur='Login';return say(n+' rooms available. Log in to book.')}DB.bk.push({...d,id:uid(),u:me.u,amt:DB.rooms[d.t][1]});say('Booking confirmed. A demo confirmation was noted for '+me.e)})+table(['Type','Rooms','Price ₹ per night'],types().map(t=>[t,...DB.rooms[t]])))],
+Bookings:[['user','admin'],()=>card('Booking history',list())],
+Reviews:[ALL,()=>card('Reviews and ratings',table(['Guest','Rating','Review'],DB.rev.map(r=>[esc(r.u),r.s+'/5',esc(r.m)]))+(me&&me.r=='user'?form([['s','Rating',['5','4','3','2','1']],['m','Review']],'Post review',d=>DB.rev.push({...d,u:me.u})):''))],
+Manage:[A,()=>card('Room quantity and price',types().map(t=>'<h3>'+t+'</h3>'+form([['n','Quantity','number',DB.rooms[t][0]],['p','Price','number',DB.rooms[t][1]]],'Save room',d=>DB.rooms[t]=[+d.n,+d.p])).join(''))+card('Edit static pages',Object.keys(DB.pages).map(k=>form([['v',k,'text',DB.pages[k]]],'Save page',d=>DB.pages[k]=d.v)).join(''))]};
+start();</script></body></html>

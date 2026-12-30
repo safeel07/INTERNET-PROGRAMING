@@ -1,0 +1,36 @@
+<!DOCTYPE html><html lang=en><head><meta charset=UTF-8><meta name=viewport content="width=device-width,initial-scale=1"><title>Library Management</title><style>body{margin:0;font:16px system-ui,sans-serif;background:#f6f7f9;color:#1c2330}header{background:#6b3f2a;color:#fff;padding:16px}h1{margin:0 0 8px;font-size:1.5rem}nav a{display:inline-block;margin:4px 12px 0 0;cursor:pointer}nav .on{border-bottom:3px solid}main{max-width:960px;margin:auto;padding:12px}section{background:#fff;border-top:4px solid #6b3f2a;padding:12px 16px;margin:14px 0}form{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:8px 0}label{display:grid;font-size:.85rem}input,select{padding:7px}button{background:#6b3f2a;color:#fff;border:0;padding:8px 12px;margin:2px;cursor:pointer}button:disabled{background:#aaa}.s{overflow-x:auto}table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid #ddd;padding:7px;text-align:left}.seats button{width:48px}</style></head><body><header><h1>Library Management</h1><nav></nav></header><main></main><script>
+const $=s=>document.querySelector(s),today=()=>new Date().toISOString().slice(0,10),add=(d,n)=>new Date(Date.parse(d)+n*864e5).toISOString().slice(0,10),days=(a,b)=>Math.round((Date.parse(b)-Date.parse(a))/864e5);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+let DB,me=null,cur='Home',acts=[];
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){}};
+const uid=()=>Date.now().toString().slice(-6);
+const btn=(t,f)=>`<button onclick="acts[${acts.push(f)-1}]();save();draw()">${t}</button>`;
+const table=(h,r)=>r.length?`<div class=s><table><tr>${h.map(x=>`<th>${x}`).join('')}${r.map(x=>'<tr>'+x.map(c=>'<td>'+c).join('')).join('')}</table></div>`:'<p>Nothing here yet.</p>';
+let forms=[];
+function form(fields,label,cb){const i=forms.push({fields,cb})-1;return `<form onsubmit="send(event,${i})">`+fields.map(([n,l,t='text',v=''])=>`<label>${l}${Array.isArray(t)?`<select name=${n}>${t.map(o=>`<option ${o==v?'selected':''}>${esc(o)}`).join('')}</select>`:`<input name=${n} type=${t} value="${esc(v)}" required>`}</label>`).join('')+`<button>${label}</button></form>`}
+function send(e,i){e.preventDefault();forms[i].cb(Object.fromEntries(new FormData(e.target)));save();draw()}
+const say=m=>setTimeout(()=>alert(m),50);
+const card=(t,b)=>`<section><h2>${t}</h2>${b}</section>`;
+const AUTH={Login:()=>card('Login',form([['u','Username'],['p','Password','password']],'Log in',d=>{me=DB.users.find(x=>x.u==d.u&&x.p==d.p)||null;me?cur='Home':say('Wrong username or password')})+'<p>Demo user: student / user123<br>Demo admin: admin / admin123</p>')+card('Forgot password',form([['u','Username'],['e','Registered email','email'],['p','New password','password']],'Reset password',d=>{const x=DB.users.find(x=>x.u==d.u&&x.e==d.e);if(x)x.p=d.p;say(x?'Password reset':'No matching account')})),
+Register:()=>card('Register',form([['u','Username'],['e','Email','email'],['p','Password','password']],'Create account',d=>{if(DB.users.some(x=>x.u==d.u))return say('Username is taken');DB.users.push({...d,r:'user'});cur='Login';say('Registered. Please log in.')})),
+Profile:()=>card('My profile',form([['e','Email','email',me.e],['p','Password','password',me.p]],'Save profile',d=>{Object.assign(me,d);say('Profile saved')})),
+Users:()=>card('User accounts',table(['Username','Email','Role',''],DB.users.map(x=>[esc(x.u),esc(x.e),x.r,x.r=='admin'?'':btn('Delete',()=>DB.users=DB.users.filter(y=>y!=x))]))),
+Contact:()=>card('Contact us',form([['n','Name'],['m','Message']],'Send message',d=>{DB.msgs.push(d);say('Message sent')})+(me&&me.r=='admin'?table(['From','Message'],DB.msgs.map(m=>[esc(m.n),esc(m.m)])):''))};
+function draw(){acts=[];forms=[];const role=me?me.r:'guest';const V={Home:[['guest','user','admin'],home],...PAGES,Contact:[['guest','user','admin'],AUTH.Contact],Login:[['guest'],AUTH.Login],Register:[['guest'],AUTH.Register],Profile:[['user','admin'],AUTH.Profile],Users:[['admin'],AUTH.Users]};
+if(!V[cur]||!V[cur][0].includes(role))cur='Home';
+$('nav').innerHTML=Object.keys(V).filter(k=>V[k][0].includes(role)).map(k=>`<a class="${k==cur?'on':''}" onclick="cur='${k}';draw()">${k}</a>`).join('')+(me?`<a onclick="me=null;cur='Home';draw()">Logout (${esc(me.u)})</a>`:'');
+$('main').innerHTML=V[cur][1]()}
+function start(){try{DB=JSON.parse(localStorage.getItem(KEY))}catch(e){}DB=DB||{users:[{u:'admin',p:'admin123',e:'admin@demo.com',r:'admin'},{u:'student',p:'user123',e:'student@demo.com',r:'user'}],msgs:[],...SEED};draw()}
+const A=['admin'],U=['user'],ALL=['guest','user','admin'],mine=l=>l.filter(x=>me.r=='admin'||x.u==me.u);
+
+const KEY='library',SEED={books:[{id:'1',t:'Web Programming',a:'Chris Bates',c:4},{id:'2',t:'Database Systems',a:'Navathe',c:3},{id:'3',t:'Operating Systems',a:'Galvin',c:2}],loans:[],mats:[{id:'m1',t:'IP lab notes',y:'3',s:'5'}]};let q='',y='All';
+const fine=l=>Math.max(0,days(l.due,l.ret||today()))*5+(l.extra||0);
+const home=()=>card('City College Library','<p>Search books, borrow them, track due dates and fines, and download study material.</p>');
+const loans=()=>table(['Student','Book','Issue date','Expiry date','Status','Fine ₹','Action'],mine(DB.loans).map(l=>[esc(l.u),esc(l.t),l.iss,l.due,l.ret?'Returned '+l.ret:'Issued',fine(l),me.r!='admin'?'':(l.ret?'':btn('Return',()=>{l.ret=today();const b=DB.books.find(b=>b.id==l.b);if(b)b.c++}))+btn('Fine +₹10',()=>l.extra=(l.extra||0)+10)]));
+const PAGES={
+Books:[ALL,()=>card('Book catalog',form([['q','Title or author']],'Search',d=>q=d.q)+btn('Show all',()=>q='')+table(['Title','Author','Copies',''],DB.books.filter(b=>(b.t+b.a).toLowerCase().includes(q.toLowerCase())).map(b=>[esc(b.t),esc(b.a),b.c,btn('Details',()=>say(`${b.t}\nAuthor: ${b.a}\nBook ID: ${b.id}\nAvailable: ${b.c}`))+(me&&me.r=='admin'?btn('Edit',()=>{const c=prompt('Copies',b.c);if(c!==null&&c>=0)b.c=+c})+btn('Delete',()=>DB.books=DB.books.filter(x=>x!=b)):'')])))],
+'Add book':[A,()=>card('Add book',form([['t','Title'],['a','Author'],['c','Copies','number']],'Add book',d=>{DB.books.push({id:uid(),...d,c:+d.c});say('Book added')}))],
+Issue:[A,()=>card('Issue book',form([['u','Student',DB.users.filter(u=>u.r=='user').map(u=>u.u)],['t','Book',DB.books.filter(b=>b.c>0).map(b=>b.t)],['iss','Issue date','date',today()],['due','Expiry date','date',add(today(),14)]],'Issue book',d=>{const b=DB.books.find(b=>b.t==d.t);if(!b||!d.u)return say('Nothing to issue');b.c--;DB.loans.push({...d,b:b.id})}))+card('Return status and fines',loans())],
+'My history':[U,()=>card('Borrow history and fines',loans()+'<p>Fine is ₹5 per day after the expiry date.</p>')],
+Material:[['user','admin'],()=>card('Study material',form([['y','Year',['All','1','2','3','4'],y]],'Filter',d=>y=d.y)+table(['Title','Year','Sem',''],DB.mats.filter(m=>y=='All'||m.y==y).map(m=>[esc(m.t),m.y,m.s,btn('Download',()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([m.t+' (demo file)']));a.download=m.t+'.txt';a.click()})+(me.r=='admin'?btn('Delete',()=>DB.mats=DB.mats.filter(x=>x!=m)):'')]))+(me.r=='admin'?form([['t','Title'],['y','Year',['1','2','3','4']],['s','Semester',['1','2','3','4','5','6','7','8']]],'Update material',d=>DB.mats.push(d)):''))]};
+start();</script></body></html>
